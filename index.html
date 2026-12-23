@@ -3,47 +3,368 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Camera Measure App</title>
-<meta name="description" content="Measure flat objects from a photo using a bank card or A4 sheet for scale.">
-<meta name="theme-color" content="#17191c">
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" href="./icons/icon-192.png">
-<link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./style.css">
+<title>Rope and branch measure</title>
+<meta name="claude:search" content="A photo measuring tool for ropes, sticks and branches. Take or choose a photo with an A4 sheet or marked rectangle for scale, tap along the object, and read its length, including curves. Opens on a drawn sample with a rope and a branch already traced, on a deep green screen with orange lines.">
+<link rel="manifest" href="./manifest.json"><!--PWA-->
+<link rel="icon" href="./icons/icon-192.png"><!--PWA-->
+<link rel="apple-touch-icon" href="./icons/icon-192.png"><!--PWA-->
+<meta name="theme-color" content="#12332a">
+<style>
+:root{color-scheme:dark;--bg:#12332a;--panel:#1d463a;--line:#3f6d5e;--ink:#f4f7f2;--dim:#b9cfc5;--rope:#ff7a33}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{min-height:48px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 16px/1.2 inherit;font-family:inherit;cursor:pointer}
+button.go{background:var(--rope);border-color:var(--rope);color:#1d0d03}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;min-height:64px}
+h1{font-size:17px;line-height:1.2;margin:0;max-width:9em}
+#read{font-size:30px;font-weight:800;line-height:1;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#read small{display:block;font-size:14px;font-weight:500;color:var(--dim);margin-top:4px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);padding:0 16px;gap:4px}
+nav button{border:0;border-bottom:3px solid var(--line);border-radius:0;background:none;color:var(--dim);min-height:44px}
+nav [aria-current=step]{color:var(--ink);border-color:var(--rope)}
+#hint{height:52px;flex:none;margin:0;padding:0 16px;display:grid;place-items:center;text-align:center;font-size:15px;line-height:1.3;overflow:hidden}
+main{flex:1;min-height:0;position:relative;background:#081a15}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#photo{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:12px 16px 24px}
+#photo>div{max-width:520px;margin:auto;display:grid;gap:10px}
+h2{font-size:18px;margin:8px 0 0}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-size:18px;font-weight:700;padding:0;margin-bottom:8px}
+.opt{display:flex;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer}
+.opt:has(:checked){border-color:var(--rope)}
+.opt input{accent-color:var(--rope);width:20px;height:20px;margin:0;flex:none}
+.opt small{display:block;color:var(--dim);font-size:14px}
+#custom{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+#custom input{display:block;width:100%;min-height:46px;margin-top:4px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 12px;font:16px inherit}
+ul{margin:0;padding-left:20px;color:var(--dim)}li{margin:4px 0}
+#msg{margin:0;color:#ffc9ad}#msg:empty{display:none}
+.row{display:flex;gap:8px}.row>*{flex:1}
+footer{padding:10px 12px;min-height:68px}
+footer .row{gap:6px;max-width:640px;margin:auto}footer button{padding:0 4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
 </head>
 <body>
-<section id="home" class="screen">
-  <h1>Camera Measure</h1>
-  <p class="lead">Put a bank card or A4 sheet flat beside the object, on the same surface. Then take a photo.</p>
-  <fieldset>
-    <legend>What will be in the photo for scale?</legend>
-    <label><input type="radio" name="ref" value="card" checked><span>Bank card<small>85.6 × 54 mm</small></span></label>
-    <label><input type="radio" name="ref" value="a4"><span>A4 sheet<small>297 × 210 mm</small></span></label>
-    <label><input type="radio" name="ref" value="custom"><span>Other rectangle<small>Enter its size</small></span></label>
-    <div id="custom" hidden>
-      <label>Long side, mm<input id="cl" type="number" inputmode="decimal" min="1" step="any"></label>
-      <label>Short side, mm<input id="cs" type="number" inputmode="decimal" min="1" step="any"></label>
-    </div>
-  </fieldset>
-  <p id="homeMsg" class="msg" role="alert"></p>
-  <button id="openCam" class="primary">Open camera</button>
-  <button id="pick">Choose a photo</button>
-  <input id="file" type="file" accept="image/*" hidden>
-  <p class="note">Photos stay on this phone. Works offline after the first visit.</p>
-</section>
+<header><h1>Rope and branch measure</h1><div id="read" role="status"></div></header>
+<nav aria-label="Steps"><button data-m="photo">Photo</button><button data-m="scale">Scale</button><button data-m="trace">Trace</button></nav>
+<p id="hint"></p>
+<main>
+  <canvas id="view" aria-label="Photo to measure on"></canvas>
+  <section id="photo" hidden><div>
+    <fieldset>
+      <legend>What is lying beside it for scale?</legend>
+      <label class="opt"><input type="radio" name="ref" value="a4" checked><span>A4 sheet<small>Best up to about 2 m</small></span></label>
+      <label class="opt"><input type="radio" name="ref" value="custom"><span>Bigger rectangle<small>Best for longer ropes: a door, table top, floor tiles or four marks on the ground</small></span></label>
+      <label class="opt"><input type="radio" name="ref" value="card"><span>Bank card<small>Small things only</small></span></label>
+      <div id="custom" hidden><label for="cl">Long side, cm<input id="cl" type="number" inputmode="decimal" min="1" step="any" value="200"></label><label for="cs">Short side, cm<input id="cs" type="number" inputmode="decimal" min="1" step="any" value="100"></label></div>
+    </fieldset>
+    <p id="msg" role="alert"></p>
+    <div class="row"><button id="take" class="go">Take photo</button><button id="pick">Choose photo</button></div>
+    <button id="sample">Open the sample</button>
+    <h2>For a good reading</h2>
+    <ul><li>Lay everything flat on the same ground.</li><li>Bend a long rope back and forth around the sheet so it all fits close up. Curves are measured.</li><li>Stand over the middle and point the phone straight down.</li></ul>
+    <input id="camfile" type="file" accept="image/*" capture="environment" hidden><input id="file" type="file" accept="image/*" hidden>
+  </div></section>
+</main>
+<footer>
+  <div class="row" id="fScale"><button id="swap">Swap sides</button><button id="done" class="go">Scale is set</button></div>
+  <div class="row" id="fTrace"><button id="unit"></button><button id="undo">Undo</button><button id="add">New line</button><button id="save" class="go">Save</button></div>
+</footer>
+<script>
+{
+/* ---------- maths ---------- */
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// 3x3 homography taking 4 src points to 4 dst points. Null if degenerate.
+const homography = (src, dst) => {
+  const M = [];
+  for (let i = 0; i < 4; i++) {
+    const { x, y } = src[i], { x: u, y: v } = dst[i];
+    M.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u], [0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+  }
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      for (let k = c; k < 9; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return [...M.map((row, i) => row[8] / row[i]), 1];
+};
+const project = (h, p) => {
+  const w = h[6] * p.x + h[7] * p.y + h[8];
+  return { x: (h[0] * p.x + h[1] * p.y + h[2]) / w, y: (h[3] * p.x + h[4] * p.y + h[5]) / w, w };
+};
+const isConvex = q => {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i], b = q[(i + 1) % 4], c = q[(i + 2) % 4];
+    const z = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(z) < 1 || (sign && Math.sign(z) !== sign)) return false;
+    sign = Math.sign(z);
+  }
+  return true;
+};
+// Centripetal Catmull-Rom: a smooth curve through every tapped point.
+const curve = (P, n = 12) => {
+  P = P.filter((p, i) => !i || dist(p, P[i - 1]) > 1e-6);
+  if (P.length < 3) return P;
+  const mir = (a, b) => ({ x: 2 * a.x - b.x, y: 2 * a.y - b.y });
+  const Q = [mir(P[0], P[1]), ...P, mir(P.at(-1), P.at(-2))], out = [P[0]];
+  const mix = (a, b, ta, tb, t) => { const k = (t - ta) / (tb - ta); return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
+  for (let i = 0; i < P.length - 1; i++) {
+    const [a, b, c, d] = Q.slice(i, i + 4);
+    const t1 = Math.sqrt(dist(a, b)), t2 = t1 + Math.sqrt(dist(b, c)), t3 = t2 + Math.sqrt(dist(c, d));
+    for (let j = 1; j <= n; j++) {
+      const t = t1 + (t2 - t1) * j / n;
+      const A = mix(a, b, 0, t1, t), B = mix(b, c, t1, t2, t), C = mix(c, d, t2, t3, t);
+      out.push(mix(mix(A, B, 0, t2, t), mix(B, C, t1, t3, t), t1, t2, t));
+    }
+  }
+  return out;
+};
+const plane = (q, w, h) => homography(q, [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }]);
+const pathMm = (H, side, pts) => {
+  if (!H) return NaN;
+  const m = curve(pts).map(p => project(H, p));
+  if (m.some(p => p.w * side <= 0)) return NaN; // beyond the horizon
+  let s = 0; for (let i = 1; i < m.length; i++) s += dist(m[i], m[i - 1]);
+  return s;
+};
+// Length, plus uncertainty from each point being off by its own placement error p.e (photo px).
+const measure = (quad, w, h, pts) => {
+  const H = plane(quad, w, h), side = H ? project(H, quad[0]).w : 1, mm = pathMm(H, side, pts);
+  let v = 0;
+  const nudge = (arr, i, k) => arr.map((p, j) => j === i ? { ...p, [k]: p[k] + p.e } : p);
+  for (const k of ['x', 'y']) {
+    for (let i = 0; i < 4; i++) { const q = nudge(quad, i, k), G = plane(q, w, h); v += (pathMm(G, G ? project(G, q[0]).w : 1, pts) - mm) ** 2; }
+    for (let i = 0; i < pts.length; i++) v += (pathMm(H, side, nudge(pts, i, k)) - mm) ** 2;
+  }
+  return { mm, err: Math.sqrt(v) };
+};
+const fmt = (mm, u) => {
+  if (u === 'm') return (mm / 1000).toFixed(2) + ' m';
+  if (u === 'cm') return (mm / 10).toFixed(1) + ' cm';
+  const t = Math.round(mm / 2.54) / 10, ft = Math.floor(t / 12);
+  return (ft ? ft + ' ft ' : '') + (t - ft * 12).toFixed(1) + ' in';
+};
+const fmtErr = (mm, u) => u === 'm' ? Math.max(.01, mm / 1000).toFixed(2) + ' m' : u === 'cm' ? (mm / 10).toFixed(1) + ' cm' : (mm / 25.4).toFixed(1) + ' in';
 
-<section id="camera" class="screen full" hidden>
-  <video id="video" playsinline muted autoplay></video>
-  <p class="hint">Hold the phone directly above, with the whole card in view</p>
-  <div class="bar"><button id="camBack">Back</button><button id="shutter" aria-label="Take photo"></button><span></span></div>
-</section>
+/* ---------- state ---------- */
+const $ = id => document.getElementById(id);
+const REFS = { card: [85.6, 53.98], a4: [297, 210] }, UNITS = ['m', 'cm', 'ft'];
+const store = { get(k) { try { return localStorage.getItem('rope-' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('rope-' + k, v); } catch {} } };
+const photo = document.createElement('canvas'), view = $('view'), ctx = view.getContext('2d');
+let mode = 'trace', ref = REFS.a4, swapped = false, quad = [], paths = [[]], isSample = false;
+let unit = UNITS.includes(store.get('unit')) ? store.get('unit') : 'm';
+let base = 1, zoom = 1, pan = { x: 0, y: 0 }, drag = null, pinch = null, downloads = null;
+const touches = new Map(), embedded = !!window.claude;
 
-<section id="editor" class="screen full" hidden>
-  <p id="hint" class="hint" role="status"></p>
-  <div id="stage"><canvas id="view"></canvas></div>
-  <div class="bar" id="refBar"><button id="retake">Retake</button><button id="swap">Swap sides</button><button id="lock" class="primary">Set scale</button></div>
-  <div class="bar" id="mBar" hidden><button id="adjust">Scale</button><button id="unit">cm</button><button id="undo">Undo</button><button id="add">+ Line</button><button id="save" class="primary">Save</button></div>
-</section>
-<script type="module" src="./app.js"></script>
+const dims = () => {
+  const longFirst = dist(quad[0], quad[1]) + dist(quad[2], quad[3]) >= dist(quad[1], quad[2]) + dist(quad[3], quad[0]);
+  return longFirst !== swapped ? ref : [ref[1], ref[0]];
+};
+const S = () => base * zoom;
+const toView = p => ({ x: p.x * S() + pan.x, y: p.y * S() + pan.y });
+const toImg = p => ({ x: Math.min(photo.width, Math.max(0, (p.x - pan.x) / S())), y: Math.min(photo.height, Math.max(0, (p.y - pan.y) / S())), e: 1.5 / S() });
+
+/* ---------- photo ---------- */
+const readRef = () => {
+  const v = document.querySelector('[name=ref]:checked').value;
+  if (v !== 'custom') { ref = REFS[v]; return true; }
+  const a = +$('cl').value * 10, b = +$('cs').value * 10;
+  if (!(a > 0 && b > 0)) { $('msg').textContent = 'Enter both sides of the rectangle in cm.'; return false; }
+  ref = [Math.max(a, b), Math.min(a, b)]; return true;
+};
+const loadPhoto = (src, w, h) => {
+  const k = Math.min(1, 3500 / Math.max(w, h));
+  photo.width = Math.round(w * k); photo.height = Math.round(h * k);
+  photo.getContext('2d').drawImage(src, 0, 0, photo.width, photo.height);
+  const cx = photo.width / 2, cy = photo.height / 2, r = Math.min(cx, cy) * .35, q = r * ref[1] / ref[0], e = 5;
+  quad = [{ x: cx - r, y: cy - q, e }, { x: cx + r, y: cy - q, e }, { x: cx + r, y: cy + q, e }, { x: cx - r, y: cy + q, e }];
+  paths = [[]]; swapped = false; isSample = false; zoom = 1; setMode('scale');
+};
+const onFile = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  try { img.src = url; await img.decode(); loadPhoto(img, img.naturalWidth, img.naturalHeight); }
+  catch { $('msg').textContent = 'That file could not be opened as a photo. Try a JPG or PNG.'; }
+  finally { URL.revokeObjectURL(url); }
+};
+
+// A drawn scene of known size, seen at an angle, so the tool can be tried without a photo.
+const loadSample = () => {
+  photo.width = 1500; photo.height = 1700;
+  const c = photo.getContext('2d'), W = 2400, D = 2700;
+  const G = homography([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: D }, { x: 0, y: D }], [{ x: 150, y: 70 }, { x: 1350, y: 70 }, { x: 1560, y: 1740 }, { x: -60, y: 1740 }]);
+  const at = (x, y) => project(G, { x, y });
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  c.fillStyle = '#a88a62'; c.fillRect(0, 0, 1500, 1700);
+  for (let i = 0; i < 9000; i++) { const y = rnd() * 1700, r = 1 + rnd() * 3 * (.5 + y / 1700); c.fillStyle = ['#94774f', '#b99c74', '#8a6e49', '#c4a981'][i % 4]; c.fillRect(rnd() * 1500, y, r * 1.6, r); }
+  const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p.x, p.y)); c.closePath(); c.fill(); };
+  const band = (pts, r0, r1, col, ox = 0, oy = 0) => { // real-width strip along a curve on the ground
+    const m = curve(pts, 24), L = [], R = [];
+    m.forEach((p, i) => { const a = m[Math.max(0, i - 1)], b = m[Math.min(m.length - 1, i + 1)], l = dist(a, b), r = r0 + (r1 - r0) * i / m.length, nx = -(b.y - a.y) / l * r, ny = (b.x - a.x) / l * r; L.push(at(p.x + nx + ox, p.y + ny + oy)); R.unshift(at(p.x - nx + ox, p.y - ny + oy)); });
+    poly([...L, ...R], col); return m;
+  };
+  const P = a => a.map(([x, y]) => ({ x, y }));
+  const rope = P([[330, 620], [700, 330], [1150, 470], [1500, 780], [1950, 640], [2050, 300]]);
+  const branch = P([[380, 2240], [900, 2130], [1450, 2170], [2080, 1960]]);
+  const shade = 'rgba(50,30,10,.3)', a4 = P([[930, 1220], [1225, 1255], [1200.3, 1463.5], [905.3, 1428.5]]);
+  poly(a4.map(p => at(p.x + 10, p.y + 12)), shade); poly(a4.map(p => at(p.x, p.y)), '#fbfbf7');
+  band(rope, 17, 17, shade, 12, 14);
+  const m = band(rope, 17, 17, '#e9dcb9');
+  c.strokeStyle = '#a98f5e'; c.lineWidth = 2;
+  for (let i = 2; i < m.length - 1; i++) { const p = m[i], q = m[i + 1], l = dist(p, q), a = at(p.x - (q.y - p.y) / l * 15, p.y + (q.x - p.x) / l * 15), b = at(q.x + (q.y - p.y) / l * 15, q.y - (q.x - p.x) / l * 15); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); }
+  const twigs = [P([[900, 2130], [1010, 1990], [1080, 1840]]), P([[1450, 2170], [1600, 2290], [1780, 2340]])];
+  for (const t of twigs) { band(t, 15, 5, shade, 12, 14); band(t, 15, 5, '#5b3d26'); }
+  band(branch, 38, 14, shade, 14, 18); band(branch, 38, 14, '#5b3d26'); band(branch, 14, 4, '#7b573a', -4, -10);
+  const mark = p => ({ x: at(p.x, p.y).x, y: at(p.x, p.y).y, e: 1.2 });
+  quad = a4.map(mark); paths = [branch.map(mark), rope.map(mark)];
+  ref = REFS.a4; document.querySelector('[value=a4]').checked = true; $('custom').hidden = true;
+  swapped = false; isSample = true; zoom = 1; setMode('trace');
+};
+
+/* ---------- drawing ---------- */
+const stroke = (c, pts, w, col) => {
+  if (pts.length < 2) return;
+  c.lineCap = c.lineJoin = 'round';
+  for (const [lw, s] of [[w + 2.5, 'rgba(0,0,0,.6)'], [w, col]]) { c.lineWidth = lw; c.strokeStyle = s; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p.x, p.y)); c.stroke(); }
+};
+const result = p => p.length > 1 && isConvex(quad) ? measure(quad, ...dims(), p) : null;
+const text = r => !r ? '' : Number.isFinite(r.mm + r.err) ? fmt(r.mm, unit) : 'Out of range';
+const drawPath = (c, path, map, k, W, H, dots) => {
+  const pts = curve(path).map(map); stroke(c, pts, 3 * k, '#ff7a33');
+  path.forEach((p, i) => { if (!dots && i && i < path.length - 1) return; const v = map(p); c.beginPath(); c.arc(v.x, v.y, 6 * k, 0, 7); c.fillStyle = '#ff7a33'; c.fill(); c.lineWidth = 2 * k; c.strokeStyle = '#fff'; c.stroke(); });
+  const t = text(result(path)); if (!t) return;
+  c.font = `700 ${16 * k}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const mid = pts[Math.floor(pts.length / 2)], a = pts[0], b = pts.at(-1), m = pts.length < 3 ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : mid;
+  const w = c.measureText(t).width + 16 * k, h = 28 * k;
+  const x = Math.min(W - w / 2 - 3, Math.max(w / 2 + 3, m.x)), y = Math.min(H - h / 2 - 3, Math.max(h / 2 + 3, m.y - 28 * k));
+  c.fillStyle = '#ff7a33'; c.fillRect(x - w / 2, y - h / 2, w, h); c.fillStyle = '#1d0d03'; c.fillText(t, x, y);
+};
+const loupe = (p, W) => { // magnifier in the top corner furthest from the finger
+  const R = 62, z = Math.max(3 * S(), 1), cx = toView(p).x < W / 2 ? W - R - 10 : R + 10, cy = R + 10;
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = '#000'; ctx.fill(); ctx.clip();
+  ctx.drawImage(photo, cx - p.x * z, cy - p.y * z, photo.width * z, photo.height * z); ctx.restore();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+  stroke(ctx, [{ x: cx - 14, y: cy }, { x: cx + 14, y: cy }], 1, '#ff7a33'); stroke(ctx, [{ x: cx, y: cy - 14 }, { x: cx, y: cy + 14 }], 1, '#ff7a33');
+};
+const clampPan = () => {
+  for (const [k, v, i] of [['x', view.clientWidth, photo.width], ['y', view.clientHeight, photo.height]]) {
+    const s = i * S(), pad = 14;
+    pan[k] = s + 2 * pad <= v ? (v - s) / 2 : Math.min(pad, Math.max(v - s - pad, pan[k]));
+  }
+};
+const draw = () => {
+  const W = view.clientWidth, H = view.clientHeight; clampPan();
+  ctx.clearRect(0, 0, W, H); ctx.drawImage(photo, pan.x, pan.y, photo.width * S(), photo.height * S());
+  const q = quad.map(toView), long = dims() === ref;
+  for (let i = 0; i < 4; i++) stroke(ctx, [q[i], q[(i + 1) % 4]], mode === 'scale' ? ((i % 2 === 0) === long ? 5 : 1.5) : 1, '#6fe0ff');
+  if (mode === 'scale') for (const p of q) { ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, 7); ctx.fillStyle = 'rgba(111,224,255,.3)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+  if (mode === 'trace') for (const p of paths) drawPath(ctx, p, toView, 1, W, H, true);
+  if (drag) loupe(drag.arr[drag.i], W);
+  sync();
+};
+const sync = () => {
+  const ok = isConvex(quad), cur = paths.at(-1), r = result(cur), n = cur.length;
+  $('done').disabled = !ok; $('undo').disabled = paths.length < 2 && !n; $('add').disabled = n < 2; $('save').disabled = !paths.some(p => p.length > 1);
+  $('unit').textContent = unit;
+  const R = $('read'); R.textContent = mode === 'photo' ? '' : text(r);
+  if (R.textContent && Number.isFinite(r.err)) { const s = document.createElement('small'); s.textContent = 'give or take ' + fmtErr(r.err, unit); R.append(s); }
+  $('hint').textContent = mode === 'photo' ? 'Photos stay on this device'
+    : mode === 'scale' ? (ok ? "Zoom in and put the 4 dots exactly on the sheet's corners. Thick edge = long side." : 'The corners are crossed. Put them back in order.')
+    : isSample ? 'Sample drawing. Drag a dot to see the length change, or tap Photo to use your own.'
+    : !n ? 'Tap one end, then keep tapping along it to the other end. Pinch or scroll to zoom.'
+    : n === 1 ? 'Now tap along it. Add more taps where it bends.' : 'Keep tapping to go further. Drag any dot to correct it.';
+};
+const resize = () => {
+  const w = view.clientWidth, h = view.clientHeight, d = devicePixelRatio || 1; if (!w || !h) return;
+  view.width = w * d; view.height = h * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  base = Math.min((w - 28) / photo.width, (h - 28) / photo.height); draw();
+};
+const setMode = m => {
+  mode = m; drag = null; $('photo').hidden = m !== 'photo'; $('fScale').hidden = m !== 'scale'; $('fTrace').hidden = m !== 'trace'; $('msg').textContent = '';
+  document.querySelectorAll('nav button').forEach(b => b.dataset.m === m ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+  resize();
+};
+
+/* ---------- touch and mouse ---------- */
+const pos = e => { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const zoomAt = (z, from, to) => { // keep the photo point under `from` at `to`
+  const s = S(), ix = (from.x - pan.x) / s, iy = (from.y - pan.y) / s;
+  zoom = Math.min(12, Math.max(1, z)); pan = { x: to.x - ix * S(), y: to.y - iy * S() };
+};
+const pair = () => { const [a, b] = [...touches.values()]; return { d: dist(a, b) || 1, c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }; };
+view.onpointerdown = e => {
+  if (e.button) return;
+  const p = pos(e); touches.set(e.pointerId, p); view.setPointerCapture(e.pointerId);
+  if (touches.size === 2) { // second finger: this is a zoom, so take back what the first one did
+    if (drag) { drag.fresh ? drag.arr.pop() : drag.arr[drag.i] = drag.was; drag = null; }
+    pinch = pair(); draw(); return;
+  }
+  if (touches.size > 2 || pinch) return;
+  const fresh = mode === 'trace' && !paths.at(-1).length;
+  let best = null, bd = mode === 'scale' ? 44 : e.pointerType === 'mouse' ? 12 : 22;
+  if (!fresh) for (const arr of mode === 'scale' ? [quad] : paths) arr.forEach((q, i) => { const d = dist(toView(q), p); if (d < bd) { bd = d; best = { arr, i, was: q }; } });
+  if (!best) { if (mode === 'scale') return; const arr = paths.at(-1); arr.push(toImg(p)); best = { arr, i: arr.length - 1, fresh: true }; }
+  const h = toView(best.arr[best.i]); drag = { ...best, id: e.pointerId, dx: h.x - p.x, dy: h.y - p.y }; draw();
+};
+view.onpointermove = e => {
+  if (!touches.has(e.pointerId)) return;
+  const p = pos(e); touches.set(e.pointerId, p);
+  if (pinch && touches.size === 2) { const n = pair(); zoomAt(zoom * n.d / pinch.d, pinch.c, n.c); pinch = n; draw(); return; }
+  if (drag?.id === e.pointerId) { drag.arr[drag.i] = toImg({ x: p.x + drag.dx, y: p.y + drag.dy }); draw(); }
+};
+view.onpointerup = view.onpointercancel = e => {
+  touches.delete(e.pointerId); if (!touches.size) pinch = null;
+  if (drag?.id === e.pointerId) drag = null;
+  draw();
+};
+view.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoomAt(zoom * Math.exp(-e.deltaY * .0015), p, p); draw(); }, { passive: false });
+
+/* ---------- buttons ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { if (b.dataset.m !== 'trace' || isConvex(quad)) setMode(b.dataset.m); });
+$('take').onclick = () => { if (readRef()) $('camfile').click(); };
+$('pick').onclick = () => { if (readRef()) $('file').click(); };
+$('camfile').onchange = $('file').onchange = onFile;
+$('take').hidden = !matchMedia('(pointer:coarse)').matches; // computers go straight to choosing a file
+$('sample').onclick = loadSample;
+document.querySelectorAll('[name=ref]').forEach(r => r.onchange = () => $('custom').hidden = r.value !== 'custom');
+for (const id of ['cl', 'cs']) { const v = store.get(id); if (v) $(id).value = v; $(id).oninput = () => store.set(id, $(id).value); }
+$('swap').onclick = () => { swapped = !swapped; draw(); };
+$('done').onclick = () => setMode('trace');
+$('undo').onclick = () => { if (!paths.at(-1).length && paths.length > 1) paths.pop(); else paths.at(-1).pop(); draw(); };
+$('add').onclick = () => { paths.push([]); isSample = false; draw(); };
+$('unit').onclick = () => { unit = UNITS[(UNITS.indexOf(unit) + 1) % 3]; store.set('unit', unit); draw(); };
+$('save').onclick = () => {
+  const c = document.createElement('canvas'); c.width = photo.width; c.height = photo.height;
+  const x = c.getContext('2d'); x.drawImage(photo, 0, 0);
+  for (const p of paths) drawPath(x, p, q => q, 1 / base, c.width, c.height, false);
+  c.toBlob(async blob => {
+    const name = `measurement-${Date.now()}.jpg`, fail = () => $('hint').textContent = 'The picture was not saved.';
+    if (!blob) return fail();
+    if (embedded) { try { await downloads.save({ filename: name, data: blob }); } catch { fail(); } return; }
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/jpeg', .92);
+};
+if (embedded) { $('save').hidden = true; window.claude.use('downloads').then(d => { downloads = d; $('save').hidden = !d; }).catch(() => {}); }
+
+loadSample();
+new ResizeObserver(resize).observe(view);
+}
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(() => {});</script><!--PWA-->
 </body>
 </html>
